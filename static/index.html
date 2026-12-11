@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>排队地图助手 · QueueMap</title>
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/app.css?v=20261211-3">
+  <link rel="stylesheet" href="/modes.css?v=20261211-3">
+  <link rel="stylesheet" href="/url.css?v=20261211-3">
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true"></div>
+  <main class="shell">
+    <header class="hero">
+      <div class="hero-top">
+        <div class="brand-badge">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span>本地排队工作台 · 127.0.0.1</span>
+        </div>
+        <span class="coord-chip">GCJ-02 ⇄ WGS-84 自动换算 · SQLite 本地存储</span>
+      </div>
+      <h1>排队地图助手</h1>
+      <p>左侧管理与选择门店，中间识别或扫码生成排队入口，右侧地图定位后一键注入 Android 模拟器。</p>
+    </header>
+
+    <div class="workspace-grid">
+      <!-- 左侧：系统列表式门店管理（自存门店与内置门店分区 + 新增/编辑/删除集中管理） -->
+      <aside class="card store-sidebar-card" aria-label="门店目录">
+        <div class="sys-sidebar-head">
+          <div class="sys-sidebar-title">
+            <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 5.5H16M4 10H16M4 14.5H11.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            <h2>门店列表</h2>
+            <span id="storeCountBadge" class="sys-count-badge">0 家</span>
+          </div>
+          <button id="quickOtherStore" class="sys-add-btn" type="button" data-value="other" title="新增或识别其他门店">
+            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 3.2V12.8M3.2 8H12.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <span>新增</span>
+          </button>
+        </div>
+
+        <div class="sys-search-box">
+          <svg class="sys-search-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.6"/><path d="M13.2 13.2L16.5 16.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <input id="storeSearch" type="search" autocomplete="off" placeholder="搜索城市或门店…" aria-label="搜索城市或门店">
+          <button id="storeSearchClear" class="sys-search-clear" type="button" hidden aria-label="清空搜索">×</button>
+        </div>
+
+        <div id="storeSystemList" class="sys-list-scroll" role="listbox" aria-label="可选门店"></div>
+
+        <div id="sidebarManageBar" class="sys-sidebar-footer">
+          <div class="custom-store-actions">
+            <button id="changeStoreCity" class="button secondary compact" type="button" hidden>
+              <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M13.5 4.2L15.8 6.5L7.2 15.1H4.9V12.8L13.5 4.2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+              <span>编辑门店</span>
+            </button>
+            <button id="deleteSavedStore" class="button danger-soft compact" type="button" hidden>
+              <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4.5 6H15.5M8 6V4.3C8 3.86 8.36 3.5 8.8 3.5H11.2C11.64 3.5 12 3.86 12 4.3V6M6.2 6L6.8 15.2C6.84 15.65 7.22 16 7.67 16H12.33C12.78 16 13.16 15.65 13.2 15.2L13.8 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>删除</span>
+            </button>
+          </div>
+          <p id="sidebarManageHint" class="sys-footer-hint">内置门店只读；点右上角「新增」可添加并管理自存门店。</p>
+        </div>
+      </aside>
+
+      <!-- 中上：01 入口与网址 -->
+      <section class="card entry-card">
+        <div class="step">
+          <span class="step-num">01</span>
+          <div class="step-title">
+            <h2>选择排队入口</h2>
+            <p class="step-sub">核对门店入口、解析分享链接或扫描现场二维码</p>
+          </div>
+        </div>
+
+        <div class="mode-switch" role="group" aria-label="排队入口方式">
+          <button id="modeStore" type="button">
+            <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3.5 8.2V16.5H16.5V8.2M2.5 8.2L4.2 3.5H15.8L17.5 8.2C17.5 9.4 16.4 10.3 15.2 10.3C14 10.3 13 9.4 13 8.2C13 9.4 12 10.3 10.8 10.3C9.6 10.3 8.6 9.4 8.6 8.2C8.6 9.4 7.6 10.3 6.4 10.3C5.2 10.3 4.2 9.4 4.2 8.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>选择门店</span>
+          </button>
+          <button id="modeScan" type="button">
+            <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3.5 6.5V4.5C3.5 3.95 3.95 3.5 4.5 3.5H6.5M13.5 3.5H15.5C16.05 3.5 16.5 3.95 16.5 4.5V6.5M16.5 13.5V15.5C16.5 16.05 16.05 16.5 15.5 16.5H13.5M6.5 16.5H4.5C3.95 16.5 3.5 16.05 3.5 15.5V13.5M6.5 10H13.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            <span>扫码获取网址</span>
+          </button>
+        </div>
+
+        <div id="storePanel">
+          <div id="selectedStoreBanner" class="selected-store-banner" aria-live="polite">
+            <span id="selectedStoreCity" class="selected-store-city">杭州市</span>
+            <strong id="selectedStoreName" class="selected-store-name">龍歌自助小火锅 · 余杭良渚永旺店</strong>
+          </div>
+
+          <select id="storeSelect" class="sr-only-select" aria-label="门店列表">
+            <optgroup label="杭州市">
+              <option value="liangzhu">龍歌自助小火锅 · 余杭良渚永旺店</option>
+              <option value="yinlong">龍歌自助小火锅 · 萧山银隆广场店</option>
+              <option value="chengbei">龍歌自助小火锅 · 城北万象城店</option>
+              <option value="qianwan">龍歌自助小火锅 · 龙湖钱湾天街店</option>
+            </optgroup>
+            <optgroup label="金华市">
+              <option value="jinhua">龍歌自助小火锅 · 金华金东万达店</option>
+            </optgroup>
+            <optgroup label="郑州市">
+              <option value="erqi">龍歌自助小火锅 · 二七万象城店</option>
+              <option value="zhengdong">龍歌自助小火锅 · 郑东万象城店</option>
+            </optgroup>
+            <optgroup label="武汉市">
+              <option value="wuhan">龍歌自助小火锅 · 武汉万象城店</option>
+            </optgroup>
+            <optgroup label="洛阳市">
+              <option value="luoyang">龍歌自助小火锅 · 西工中州万达店</option>
+            </optgroup>
+            <optgroup label="哈尔滨市">
+              <option value="nangang">龍歌自助小火锅 · 南岗红博会展店</option>
+            </optgroup>
+            <optgroup label="福建省漳州市">
+              <option value="longwen">龍歌自助小火锅 · 龙文吾悦店</option>
+            </optgroup>
+            <optgroup label="福建省厦门市">
+              <option value="xiamen">龍歌自助小火锅 · 厦门万象城店</option>
+            </optgroup>
+            <optgroup label="济南市">
+              <!-- 新增济南历城新辰天地门店，供用户直接选择。 -->
+              <option value="jinanchentian">龍歌自助小火锅 · 历城新辰天地店</option>
+              <option value="changqing">龍歌自助小火锅 · 长清大学城商业街店</option>
+            </optgroup>
+            <optgroup label="无锡市">
+              <option value="wuxi">龍歌自助小火锅 · 无锡万象城店</option>
+            </optgroup>
+            <optgroup label="成都市">
+              <option value="chengdu">龍歌自助小火锅 · 成都万象城店</option>
+            </optgroup>
+            <optgroup label="连云港市">
+              <option value="haizhou">龍歌自助小火锅 · 海州苏宁店</option>
+            </optgroup>
+            <optgroup label="广州市">
+              <option value="tianyu">龍歌自助小火锅 · 天河天娱广场店</option>
+            </optgroup>
+            <optgroup label="北京市">
+              <option value="tongzhou">龍歌自助小火锅 · 通州万象汇店</option>
+              <option value="tongcheng">龍歌自助小火锅 · 同成街华联店</option>
+            </optgroup>
+            <option value="other">其他门店 · 粘贴门店分享链接</option>
+          </select>
+
+          <p id="storeMessage" class="store-message" role="status"></p>
+
+          <div id="sharePanel" class="share-panel" hidden>
+            <label class="field">
+              <span>门店分享链接 <small>从美团或大众点评的门店详情页复制</small></span>
+              <input id="shareUrl" type="text" autocomplete="off" placeholder="粘贴含 http:// 或 https:// 的分享文字">
+            </label>
+            <div class="share-actions">
+              <button id="resolveShare" class="button secondary" type="button">识别门店并定位</button>
+              <button id="saveStore" class="button secondary-accent" type="button">保存为我的门店</button>
+            </div>
+            <p class="subtle">有门店加密参数时会自动生成该店现场入口；地址可在右侧地图上方进一步定位或微调。</p>
+          </div>
+        </div>
+
+        <div id="scanPanel" class="scan-actions" hidden>
+          <label class="button secondary upload">
+            <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 13V4.5M10 4.5L6.8 7.7M10 4.5L13.2 7.7M4 13.5V15.5C4 16.05 4.45 16.5 5 16.5H15C15.55 16.5 16 16.05 16 15.5V13.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>上传二维码照片</span>
+            <input id="qrFile" type="file" accept="image/*" hidden>
+          </label>
+          <button id="cameraButton" class="button secondary" type="button">
+            <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3.5 6.8C3.5 6.08 4.08 5.5 4.8 5.5H6.6L7.6 4H12.4L13.4 5.5H15.2C15.92 5.5 16.5 6.08 16.5 6.8V14.7C16.5 15.42 15.92 16 15.2 16H4.8C4.08 16 3.5 15.42 3.5 14.7V6.8Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="10" cy="10.7" r="2.6" stroke="currentColor" stroke-width="1.6"/></svg>
+            <span>打开摄像头扫码</span>
+          </button>
+        </div>
+
+        <div id="cameraPanel" class="camera-panel" hidden>
+          <video id="cameraVideo" autoplay playsinline muted></video>
+          <button id="cameraClose" class="button quiet" type="button">关闭摄像头</button>
+        </div>
+
+        <div class="url-section">
+          <label class="field">
+            <span>本门店排队网址 <small>扫码后自动填入，也可粘贴修改</small></span>
+            <input id="queueUrl" type="url" spellcheck="false" autocomplete="off" placeholder="https://m.dianping.com/…">
+          </label>
+          <div id="queueUrlDisplay" class="url-preview" aria-label="完整排队网址"></div>
+          <div class="url-actions">
+            <button id="copyQueueUrl" class="button secondary" type="button">
+              <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="7" y="7" width="9.5" height="9.5" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M13 7V5.2C13 4.26 12.24 3.5 11.3 3.5H5.2C4.26 3.5 3.5 4.26 3.5 5.2V11.3C3.5 12.24 4.26 13 5.2 13H7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+              <span>一键复制网址</span>
+            </button>
+            <button id="openQueueDirect" class="button secondary" type="button">
+              <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M11 4.5H15.5V9M15.2 4.8L9.5 10.5M14.5 12.2V14.8C14.5 15.46 13.96 16 13.3 16H5.2C4.54 16 4 15.46 4 14.8V6.7C4 6.04 4.54 5.5 5.2 5.5H7.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>电脑浏览器打开</span>
+            </button>
+          </div>
+          <p id="queueActionMessage" class="hint" role="status">复制的是网址，不包含定位。手机或电脑浏览器会使用各自的实际位置；需要模拟器位置时请用“打开排队网页”。</p>
+          <div id="qrMessage" class="hint" role="status">请确认网址属于当前选中的门店。</div>
+        </div>
+      </section>
+
+      <!-- 右侧：02 地图选点（选中其他/新增门店时上方展开定位识别栏） -->
+      <section class="card map-card">
+        <div class="step">
+          <span class="step-num">02</span>
+          <div class="step-title">
+            <h2>在地图上选择餐厅</h2>
+            <p class="step-sub">点击地图直接微调坐标，或输入 GCJ-02 经纬度同步定位</p>
+          </div>
+        </div>
+
+        <div id="mapGeocodeBar" class="map-geocode-bar" hidden>
+          <div class="map-geocode-head">
+            <span class="map-geocode-title">地址定位识别</span>
+            <span class="map-geocode-tag">高德 GCJ-02</span>
+          </div>
+          <div class="address-grid">
+            <label class="field">
+              <span>城市</span>
+              <input id="addressCity" type="text" maxlength="30" placeholder="例如：上海市">
+            </label>
+            <label class="field">
+              <span>门店详细地址</span>
+              <input id="addressText" type="text" maxlength="180" placeholder="街道、门牌号或商场名称">
+            </label>
+            <button id="geocodeAddress" class="button secondary map-geocode-btn" type="button">
+              <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 17S15.5 12.1 15.5 8.2C15.5 5.16 13.04 2.7 10 2.7C6.96 2.7 4.5 5.16 4.5 8.2C4.5 12.1 10 17 10 17Z" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="8.2" r="2" stroke="currentColor" stroke-width="1.6"/></svg>
+              <span>定位</span>
+            </button>
+          </div>
+          <p class="subtle">定位会将所填地址发送至高德；取得参考坐标后请在下方地图核对位置。</p>
+        </div>
+
+        <div class="map-frame">
+          <div id="map" aria-label="选择餐厅位置的地图"></div>
+        </div>
+
+        <div class="coordinates">
+          <label class="field">
+            <span>经度 <small>GCJ-02</small></span>
+            <input id="longitude" class="mono-input" type="number" step="any" min="-180" max="180" inputmode="decimal">
+          </label>
+          <label class="field">
+            <span>纬度 <small>GCJ-02</small></span>
+            <input id="latitude" class="mono-input" type="number" step="any" min="-90" max="90" inputmode="decimal">
+          </label>
+        </div>
+
+        <div class="map-foot">
+          <span id="mapMessage" class="hint">地图选点后自动带出经纬度。</span>
+          <button id="resetLocation" class="text-button" type="button">回到餐厅默认点</button>
+        </div>
+        <p class="subtle">底图使用 OpenStreetMap（需联网）。界面按国内常用 GCJ-02 标注，发送至模拟器前会自动换算。</p>
+      </section>
+
+      <!-- 中下：03 模拟器启动 -->
+      <section class="card action-card">
+        <div class="step">
+          <span class="step-num">03</span>
+          <div class="step-title">
+            <h2>在模拟器中打开</h2>
+            <p class="step-sub">自动启动/连接 Android 模拟器并注入所选位置</p>
+          </div>
+        </div>
+
+        <button id="startButton" class="button primary" type="button">
+          <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M6.5 4.8L15.2 10L6.5 15.2V4.8Z" fill="currentColor"/></svg>
+          <span>打开排队网页</span>
+        </button>
+
+        <div id="status" class="status" role="status">等待启动模拟器</div>
+        <p class="subtle caution">请遵守商家现场取号规则。使用虚拟位置可能导致号码取消或账号受限；请勿批量占号或影响其他顾客。</p>
+      </section>
+    </div>
+
+    <footer>仅在本机 127.0.0.1 运行 · 二维码照片不上传到外部服务</footer>
+  </main>
+  <script src="/vendor/leaflet/leaflet.js"></script>
+  <script src="/vendor/jsqr/jsQR.js"></script>
+  <script src="/app.js?v=20261211-3"></script>
+</body>
+</html>

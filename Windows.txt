@@ -1,0 +1,41 @@
+Windows 首次使用
+
+1. 把“排队地图助手”整个文件夹复制到 Windows 电脑，建议放在 C:\QueueMap。
+   不要只复制脚本。windows-packages 文件夹里的压缩包也要一起复制。
+2. 双击 setup-windows.cmd。
+   脚本会核验安装包，解压 Python、Java、Android SDK 和模拟器，创建 Android 设备。
+   安装过程会显示 Android SDK 服务条款及隐私说明，请阅读相关链接。
+3. 首次需要联网下载约 1.8 GB 的 Android 15 系统镜像，下载期间保持窗口打开。
+   中断后可重新双击配置脚本，已完成的部分会跳过。
+4. 配置完成后会自动打开本地网页。以后直接双击 launch-windows.cmd。
+5. 在网页选择门店，再点击“打开排队网页”。首次启动模拟器可能需要几分钟。
+   首次 Chrome 启动的欢迎界面、登录及定位权限，请在模拟器里自行完成。
+
+电脑要求
+
+- Windows 10/11，Intel 或 AMD 64 位处理器。暂不支持 Windows ARM。
+- 建议 16 GB 内存，至少 12 GB 可用磁盘空间。
+- BIOS/UEFI 中需要启用 CPU 虚拟化。
+- 若提示硬件加速不可用：在“启用或关闭 Windows 功能”中勾选
+  “Windows 虚拟机监控程序平台 / Windows Hypervisor Platform”，重启电脑，
+  然后双击 launch-windows.cmd。启用系统功能可能需要管理员权限。
+- Android 工具对路径兼容性有限，建议使用 C:\QueueMap 这样的短英文路径。
+
+安装包和数据
+
+- 官方 Windows 模拟器安装压缩包已放在 windows-packages 内，约 435 MiB。
+- 同文件夹还包含官方 Python、Microsoft OpenJDK、Android 命令行工具及 adb。
+- Android 系统镜像首次通过官方 Android CLI 下载，没有包含在压缩包内。
+- 包的来源、大小及 SHA-256 在 windows-packages\manifest.json 中。
+- 运行环境和模拟器数据保存在 runtime\windows，首次安装不修改系统 PATH。
+- 此处已检查脚本及安装包完整性，尚未在 Windows 实机上完成整套运行验证。
+
+停止程序
+
+在启动脚本的黑色窗口中按 Ctrl+C。需要时可另行关闭模拟器窗口。
+关闭网页不会自动结束本地服务。
+
+取号状态
+
+门店是否开放取号、是否需要排队，由官方页面和商家规则决定。
+安装环境完成不代表任何门店一定能取号。

@@ -1,0 +1,543 @@
+/* System-Style Store Sidebar */
+.sys-sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 2px 10px;
+}
+
+.sys-sidebar-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink);
+  min-width: 0;
+}
+
+.sys-sidebar-title h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+}
+
+.sys-count-badge {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 7px;
+}
+
+.sys-add-btn {
+  border: 1px solid rgba(217, 93, 57, 0.28);
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+  border-radius: 9px;
+  padding: 5px 10px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.sys-add-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+.sys-add-btn:hover {
+  background: var(--accent-soft-hover);
+}
+
+.sys-add-btn.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.sys-search-box {
+  position: relative;
+  margin-bottom: 10px;
+}
+
+.sys-search-icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 15px;
+  height: 15px;
+  color: var(--ink-muted);
+  pointer-events: none;
+}
+
+.sys-search-box input {
+  width: 100%;
+  height: 36px;
+  padding: 0 28px 0 32px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.sys-search-box input::placeholder {
+  color: #a8a29e;
+}
+
+.sys-search-box input:focus {
+  background: #ffffff;
+  border-color: var(--accent);
+  box-shadow: var(--shadow-focus);
+}
+
+.sys-search-box input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+}
+
+.sys-search-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.sys-search-clear:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.sys-search-clear[hidden] {
+  display: none;
+}
+
+.sys-list-scroll {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding-right: 2px;
+  min-height: 220px;
+  max-height: calc(100vh - 260px);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.sys-list-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+
+.sys-list-scroll::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+
+/* Separated Sections: Saved Stores vs Built-in Stores */
+.sys-section + .sys-section {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+}
+
+.sys-section-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 8px 6px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: var(--teal);
+}
+
+.sys-section-label.builtin {
+  color: var(--ink-muted);
+}
+
+.sys-group + .sys-group {
+  margin-top: 6px;
+}
+
+.sys-group-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 8px 3px;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(4px);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  letter-spacing: 0.03em;
+}
+
+.sys-group-count {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  opacity: 0.8;
+}
+
+.sys-group-items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sys-store-item {
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  padding: 7px 9px;
+  text-align: left;
+  font: inherit;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  position: relative;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.sys-store-item:hover {
+  background: var(--surface-muted);
+  color: var(--ink);
+}
+
+.sys-store-item.is-active {
+  background: var(--accent-soft);
+  border-color: rgba(217, 93, 57, 0.24);
+  color: var(--accent-hover);
+  font-weight: 700;
+}
+
+.sys-store-item.is-active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--accent);
+}
+
+.sys-item-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.sys-item-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+  background: #d6cfc2;
+}
+
+.sys-store-item.is-custom .sys-item-dot {
+  background: #5eead4;
+}
+
+.sys-store-item.is-active .sys-item-dot {
+  background: var(--accent);
+  box-shadow: 0 0 0 2px rgba(217, 93, 57, 0.22);
+}
+
+.sys-item-name {
+  font-size: 13px;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sys-item-tag {
+  flex: none;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--teal-soft);
+  color: var(--teal);
+  max-width: 72px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sys-item-check {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--accent);
+  display: none;
+}
+
+.sys-store-item.is-active .sys-item-check {
+  display: block;
+}
+
+.sys-empty {
+  padding: 24px 12px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+  line-height: 1.55;
+}
+
+/* Sidebar Footer: Unified Edit / Delete Management */
+.sys-sidebar-footer {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.custom-store-actions {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+
+.custom-store-actions:not(:has(button:not([hidden]))) {
+  display: none;
+}
+
+.sys-footer-hint {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.custom-store-actions:has(button:not([hidden])) + .sys-footer-hint {
+  display: none;
+}
+
+/* Selected Store Summary Banner inside Step 01 */
+.selected-store-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 13px;
+  border-radius: 12px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+}
+
+.selected-store-city {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--accent-hover);
+  background: var(--accent-soft);
+  border: 1px solid rgba(217, 93, 57, 0.22);
+  padding: 2px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.selected-store-name {
+  font-size: 14px;
+  font-weight: 750;
+  color: var(--ink);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Visually keep native <select> for app.js & accessibility */
+.sr-only-select {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Mode Switch */
+.mode-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  margin-bottom: 14px;
+}
+
+.mode-switch button {
+  border: 0;
+  border-radius: 9px;
+  padding: 9px 12px;
+  background: transparent;
+  color: var(--ink-secondary);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.mode-switch button:hover:not(.active) {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.mode-switch button.active {
+  background: #ffffff;
+  color: var(--accent);
+  box-shadow: 0 2px 8px rgba(28, 25, 23, 0.08);
+}
+
+.store-message {
+  margin: 12px 0 14px;
+  padding: 11px 13px;
+  background: var(--teal-soft);
+  border: 1px solid rgba(15, 118, 110, 0.2);
+  border-left: 3.5px solid var(--teal);
+  border-radius: 10px;
+  color: #115e59;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.store-message.warning {
+  background: var(--amber-soft);
+  border-color: var(--amber-border);
+  border-left: 3.5px solid #d97706;
+  color: var(--amber-ink);
+}
+
+.share-panel {
+  margin: 4px 0 16px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--surface-muted);
+  border: 1px dashed var(--border-strong);
+}
+
+.share-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+/* Map Top Address Geocode Bar (shown when adding/selecting "other") */
+.map-geocode-bar {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+}
+
+.map-geocode-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.map-geocode-title {
+  font-size: 12.5px;
+  font-weight: 750;
+  color: var(--ink);
+}
+
+.map-geocode-tag {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--teal);
+  background: var(--teal-soft);
+  border: 1px solid rgba(15, 118, 110, 0.2);
+  border-radius: 6px;
+  padding: 2px 7px;
+}
+
+.address-grid {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.address-grid .field + .field {
+  margin-top: 0;
+}
+
+.map-geocode-btn {
+  height: 42px;
+  padding: 0 14px;
+  white-space: nowrap;
+}
+
+.map-geocode-bar .subtle {
+  margin-top: 8px;
+}
+
+.scan-actions[hidden],
+#storePanel[hidden],
+.camera-panel[hidden],
+#sharePanel[hidden],
+#mapGeocodeBar[hidden],
+#deleteSavedStore[hidden],
+#changeStoreCity[hidden] {
+  display: none;
+}
+
+@media (max-width: 780px) {
+  .sys-list-scroll {
+    max-height: 240px;
+  }
+
+  .address-grid,
+  .share-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .map-geocode-btn {
+    width: 100%;
+  }
+}

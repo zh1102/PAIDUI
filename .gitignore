@@ -1,0 +1,7 @@
+windows-packages/
+runtime/
+data/
+__pycache__/
+*.pyc
+*.zip
+*.7z
