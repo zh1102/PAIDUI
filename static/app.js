@@ -100,7 +100,8 @@
     return result;
   }
   function renderCustomStores() {
-    // 每次重建自定义选项，避免重复保存时产生重复条目。
+    // 重建前保存当前选择，避免刷新数据库后切换到其他门店。
+    const previousSelection=$('storeSelect').value;
     $('storeSelect').querySelectorAll('option[data-custom="true"]').forEach(option=>option.remove());
     $('storeSelect').querySelectorAll('optgroup[data-custom-group="true"]').forEach(group=>group.remove());
     for (const [id,store] of Object.entries(customStores)) {
@@ -111,10 +112,14 @@
       if (!group) { group=document.createElement('optgroup'); group.label=city; group.dataset.customGroup='true'; $('storeSelect').insertBefore(group,$('storeSelect').querySelector('option[value="other"]')); }
       const option=document.createElement('option'); option.value=id; option.textContent=store.name; option.dataset.custom='true'; group.appendChild(option);
     }
+    if (Array.from($('storeSelect').options).some(option=>option.value===previousSelection)) $('storeSelect').value=previousSelection;
     if (typeof renderStoreSystemList==='function') renderStoreSystemList();
   }
   function shortStoreTitle(text) {
-    return text.replace(/^龍歌自助小火锅\s*·\s*/,'');
+    // 仅缩短明确属于龍歌的名称；其他品牌和数据库原始名称保持不变。
+    const clean=text.trim().replace(/^【(.*)】$/, '$1');
+    const match=clean.match(/^龍歌自助小火锅\s*(?:·\s*(.+)|[（(](.+)[）)])$/);
+    return match ? `龍歌（${match[1] || match[2]}）` : text;
   }
   function createSystemStoreButton(opt, cityTag='') {
     const btn=document.createElement('button');
@@ -169,66 +174,23 @@
     container.textContent='';
     let totalCount=0, matchedCount=0;
 
-    // 1) 我保存的门店（独立分区）
-    const customOptions=Array.from($('storeSelect').querySelectorAll('option[data-custom="true"]'));
-    totalCount+=customOptions.length;
-    const visibleCustom=query
-      ? customOptions.filter(opt=>{
-          const city=(opt.parentElement?.label || '').toLowerCase();
-          return opt.textContent.toLowerCase().includes(query) || city.includes(query);
-        })
-      : customOptions;
-    if (visibleCustom.length) {
-      matchedCount+=visibleCustom.length;
-      const customSection=document.createElement('div');
-      customSection.className='sys-section';
-      const label=document.createElement('div');
-      label.className='sys-section-label';
-      label.innerHTML='<span>我保存的门店</span><span class="sys-group-count">'+visibleCustom.length+'</span>';
-      const itemsWrap=document.createElement('div');
-      itemsWrap.className='sys-group-items';
-      for (const opt of visibleCustom) {
-        const cityLabel=opt.parentElement?.tagName==='OPTGROUP' ? opt.parentElement.label.replace(/市$/,'') : '';
-        itemsWrap.appendChild(createSystemStoreButton(opt, cityLabel || '自存'));
-      }
-      customSection.append(label, itemsWrap);
-      container.appendChild(customSection);
-    }
-
-    // 2) 内置门店（按城市分组）
-    const builtinGroups=Array.from($('storeSelect').querySelectorAll('optgroup:not([data-custom-group="true"])'));
-    const builtinSection=document.createElement('div');
-    builtinSection.className='sys-section';
-    let builtinMatched=0;
-    for (const group of builtinGroups) {
-      const options=Array.from(group.querySelectorAll('option:not([data-custom="true"])'));
+    // 内置和自存门店按现有城市分组共同展示，数据来源和可编辑权限保持不变。
+    const groups=Array.from($('storeSelect').querySelectorAll('optgroup'));
+    for (const group of groups) {
+      const options=Array.from(group.querySelectorAll('option'));
       totalCount+=options.length;
-      const groupMatches=query && group.label.toLowerCase().includes(query);
-      const visible=query
-        ? (groupMatches ? options : options.filter(opt=>opt.textContent.toLowerCase().includes(query)))
-        : options;
+      const matchesCity=query && group.label.toLowerCase().includes(query);
+      const visible=query && !matchesCity ? options.filter(opt=>opt.textContent.toLowerCase().includes(query)) : options;
       if (!visible.length) continue;
-      builtinMatched+=visible.length;
       matchedCount+=visible.length;
-      const groupEl=document.createElement('div');
-      groupEl.className='sys-group';
-      const header=document.createElement('div');
-      header.className='sys-group-header';
+      const groupEl=document.createElement('div'); groupEl.className='sys-group';
+      const header=document.createElement('div'); header.className='sys-group-header';
       const title=document.createElement('span'); title.textContent=group.label;
       const count=document.createElement('span'); count.className='sys-group-count'; count.textContent=String(visible.length);
       header.append(title,count);
-      const itemsWrap=document.createElement('div');
-      itemsWrap.className='sys-group-items';
-      for (const opt of visible) itemsWrap.appendChild(createSystemStoreButton(opt));
-      groupEl.append(header,itemsWrap);
-      builtinSection.appendChild(groupEl);
-    }
-    if (builtinMatched) {
-      const builtinLabel=document.createElement('div');
-      builtinLabel.className='sys-section-label builtin';
-      builtinLabel.innerHTML='<span>内置门店</span><span class="sys-group-count">'+builtinMatched+'</span>';
-      builtinSection.prepend(builtinLabel);
-      container.appendChild(builtinSection);
+      const itemsWrap=document.createElement('div'); itemsWrap.className='sys-group-items';
+      for (const opt of visible) itemsWrap.appendChild(createSystemStoreButton(opt,opt.dataset.custom==='true' ? '自存' : ''));
+      groupEl.append(header,itemsWrap); container.appendChild(groupEl);
     }
 
     if (!matchedCount) {

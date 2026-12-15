@@ -277,9 +277,10 @@
 .sys-item-name {
   font-size: 13px;
   line-height: 1.35;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* 长门店名称允许换行，窄屏也能查看完整内容。 */
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .sys-item-tag {
