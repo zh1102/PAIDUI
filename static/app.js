@@ -75,6 +75,21 @@
     return [x,y];
   }
 
+  // 标记只按门店编号关联，避免同名分店相互影响。
+  let flags={};
+  const dialog=$('flagDialog');
+  $('flagCancel').onclick=()=>dialog.close();
+  dialog.addEventListener('click',async event=>{
+    const state=event.target.dataset.state;
+    if (!state || dialog.dataset.busy) return;
+    dialog.dataset.busy='1';
+    try {
+      flags=(await postStoreApi('/api/queue-flag',{id:dialog.dataset.store,state})).flags;
+      dialog.close();
+      renderStoreSystemList();
+    } catch(error){alert(error.message);}
+    finally {delete dialog.dataset.busy;}
+  });
   const saved = (() => { try { return JSON.parse(localStorage.getItem('queue-map-form-v2')) || {}; } catch { return {}; } })();
   // 自定义门店持久化在后端 SQLite（兼容自动迁移早期浏览器 localStorage 数据）。
   const customKey='queue-map-custom-stores-v1';
@@ -189,7 +204,26 @@
       const count=document.createElement('span'); count.className='sys-group-count'; count.textContent=String(visible.length);
       header.append(title,count);
       const itemsWrap=document.createElement('div'); itemsWrap.className='sys-group-items';
-      for (const opt of visible) itemsWrap.appendChild(createSystemStoreButton(opt,opt.dataset.custom==='true' ? '自存' : ''));
+      // 仅在城市内部将不可排队门店置后，保留原来的搜索与选中行为。
+      visible.sort((a,b)=>Number(flags[a.value]==='no')-Number(flags[b.value]==='no'));
+      for (const opt of visible) {
+        const row=document.createElement('div'), action=document.createElement('button');
+        const state=flags[opt.value] || 'unknown';
+        row.className='flag-row '+state;
+        action.type='button'; action.className='flag-action';
+        // 不可排使用紧凑图标，悬停和读屏仍能获取完整含义。
+        action.textContent=({yes:'可排',no:'',unknown:'···'})[state];
+        action.title=opt.textContent+(state==='no'?' · 不支持在线排队':'')+' · 设置排队状态';
+        action.setAttribute('aria-label',action.title);
+        action.onclick=()=>{
+          dialog.dataset.store=opt.value;
+          $('flagTitle').textContent=opt.textContent;
+          dialog.querySelectorAll('[data-state]').forEach(b=>b.classList.toggle('chosen',b.dataset.state===state));
+          dialog.showModal();
+        };
+        row.append(createSystemStoreButton(opt,opt.dataset.custom==='true' ? '自存' : ''),action);
+        itemsWrap.append(row);
+      }
       groupEl.append(header,itemsWrap); container.appendChild(groupEl);
     }
 
@@ -557,7 +591,9 @@
         if (!response.ok) return;
         result=await response.json();
       }
+      // 从 SQLite 恢复标记，兼容旧版门店迁移响应。
       if (!result || !result.custom_stores) return;
+      flags=result.flags || (await (await fetch('/api/stores')).json()).flags || {};
       applyServerCustomStores(result.custom_stores);
       if (saved.store && saved.store.startsWith('custom_') && STORES[saved.store] && $('storeSelect').value!==saved.store) {
         $('storeSelect').value=saved.store;
@@ -680,12 +716,18 @@
       $('qrMessage').textContent='这是良渚永旺店的网址，不能用于萧山银隆广场店。';
       $('qrMessage').classList.add('error'); return;
     }
+    // 不保存号码，重置前明确提示共享登录态的影响。
+    const phone=$('clientPhone').value.trim(),resetLogin=$('resetLogin').checked;
+    if(phone && !/^1[3-9][0-9]{9}$/.test(phone)) return alert('请输入有效的 11 位手机号');
+    if(phone && !resetLogin) return alert('切换手机号请勾选重置登录');
+    if(resetLogin && !confirm('将清除模拟器 Chrome 的美团和点评登录信息，其他标签页可能无法再查看原有排队进度。确认继续？')) return;
     $('startButton').disabled=true;
     try {
       const response=await fetch('/api/start',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({url,lon,lat,wgs_lon,wgs_lat,store:$('storeSelect').value.startsWith('custom_') ? 'other' : $('storeSelect').value})});
+        body:JSON.stringify({phone,resetLogin,url,lon,lat,wgs_lon,wgs_lat,store:$('storeSelect').value.startsWith('custom_') ? 'other' : $('storeSelect').value})});
       const result=await response.json();
       if (!response.ok) throw new Error(result.error || '启动失败');
+      $('clientPhone').value='';
       remember(); await refreshStatus();
     } catch(error) { $('status').textContent=error.message; $('status').className='status error'; $('startButton').disabled=false; }
   });

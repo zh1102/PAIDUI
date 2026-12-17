@@ -542,3 +542,25 @@
     width: 100%;
   }
 }
+
+/* 门店名保留换行空间，状态操作独立于门店选择，灰色门店仍可恢复。 */
+.flag-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px}
+.flag-row .sys-store-item{min-width:0}
+/* 不可排用灰色底和侧边线表示选中，省去重复的对勾，把空间留给店名。 */
+.flag-row.no .sys-store-item{filter:grayscale(1);color:#706e6b;padding-inline:7px;gap:4px}
+.flag-row.no .sys-item-check{display:none}
+.flag-row.no .sys-item-main{gap:5px}
+/* 图标与其他操作按钮等宽，保留点击区域。 */
+.flag-row.no .flag-action{display:grid;place-items:center;width:30px;height:28px;color:#77736d}
+.flag-row.no .flag-action::before{content:"";width:14px;height:14px;border:1.5px solid currentColor;border-radius:50%;background:linear-gradient(45deg,transparent 44%,currentColor 45% 55%,transparent 56%)}
+.flag-row.no .flag-action:hover{background:#e8e5df;color:#484440}
+.flag-action,#flagDialog button{border:0;border-radius:8px;background:#f6f4ef;color:#625c55;cursor:pointer;padding:6px;font:inherit}
+.flag-action{font-size:11px;min-width:30px}
+.flag-row.yes .flag-action,#flagDialog button.chosen{color:#006f62;background:#dff4ee}
+#flagDialog{width:min(340px,92vw);border:0;border-radius:18px;padding:22px;overflow-wrap:anywhere}
+#flagDialog::backdrop{background:#271c174a}
+#flagDialog button{display:block;width:100%;margin-top:8px;padding:11px}
+#flagDialog p,.reset-line{font-size:13px;color:#685e55}
+label.reset-line{display:flex;align-items:center;gap:7px;margin:12px 0}
+#resetLogin{width:16px;height:16px;margin:0;accent-color:#cb502c}
+#clientPhone{width:100%;margin-top:6px;border:1px solid #ded4c7;border-radius:10px;padding:11px;font-size:15px}

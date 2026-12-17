@@ -6,11 +6,19 @@
   <title>排队地图助手 · QueueMap</title>
   <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="/app.css?v=20261211-3">
-  <link rel="stylesheet" href="/modes.css?v=20261211-3">
+  <link rel="stylesheet" href="/modes.css?v=20261217-2">
   <link rel="stylesheet" href="/url.css?v=20261211-3">
 </head>
 <body>
   <div class="bg-glow" aria-hidden="true"></div>
+  <!-- 独立弹窗避免操作状态时误切换门店。 -->
+  <dialog id="flagDialog" aria-labelledby="flagTitle">
+    <strong id="flagTitle"></strong><p>手动标记 · 不随商家实时更新</p>
+    <button data-state="yes">支持在线排队</button>
+    <button data-state="unknown">暂未确认</button>
+    <button data-state="no">不支持在线排队</button>
+    <button id="flagCancel">取消</button>
+  </dialog>
   <main class="shell">
     <header class="hero">
       <div class="hero-top">
@@ -259,6 +267,10 @@
           </div>
         </div>
 
+        <!-- 手机号不参与表单持久化，默认每次启动都重新登录。 -->
+        <label for="clientPhone">客户手机号（选填）</label>
+        <input id="clientPhone" type="tel" inputmode="numeric" autocomplete="off" placeholder="11 位手机号，仅本次使用">
+        <label class="reset-line"><input id="resetLogin" type="checkbox" checked>启动前重置美团、点评登录</label>
         <button id="startButton" class="button primary" type="button">
           <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M6.5 4.8L15.2 10L6.5 15.2V4.8Z" fill="currentColor"/></svg>
           <span>打开排队网页</span>
@@ -273,6 +285,6 @@
   </main>
   <script src="/vendor/leaflet/leaflet.js"></script>
   <script src="/vendor/jsqr/jsQR.js"></script>
-  <script src="/app.js?v=20261211-3"></script>
+  <script src="/app.js?v=20261217-2"></script>
 </body>
 </html>

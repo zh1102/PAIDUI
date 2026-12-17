@@ -37,12 +37,16 @@ def validate_url(url):
     return url.strip()
 
 
+# 两个入口共享内置门店编号，排除新增门店占位项。
+BUILTINS = {'jinanchentian', 'liangzhu', 'yinlong', 'chengbei', 'qianwan', 'erqi', 'zhengdong', 'wuhan', 'luoyang', 'nangang', 'longwen', 'xiamen', 'changqing', 'wuxi', 'chengdu', 'haizhou', 'tianyu', 'tongzhou', 'jinhua', 'tongcheng', 'other'} - {'other'}
+
+
 def validate_config(value):
     if not isinstance(value, dict):
         raise ValueError('请求格式错误')
     store = value.get('store')
     # 新增门店需同步加入后端允许列表，确保前端选择后可以正常提交。
-    if store not in {'jinanchentian', 'liangzhu', 'yinlong', 'chengbei', 'qianwan', 'erqi', 'zhengdong', 'wuhan', 'luoyang', 'nangang', 'longwen', 'xiamen', 'changqing', 'wuxi', 'chengdu', 'haizhou', 'tianyu', 'tongzhou', 'jinhua', 'tongcheng', 'other'}:
+    if store != 'other' and store not in BUILTINS:
         raise ValueError('请选择已知门店')
     output = {'url': validate_url(str(value.get('url', '')))}
     if store == 'liangzhu' and ('2KPcCdmJ3Vs' in output['url'] or 'dpShopId=1923018176' in output['url']):
@@ -64,6 +68,14 @@ def validate_config(value):
         for known_store, shop_id in known_ids.items():
             if store != known_store and f'dpShopId={shop_id}' in output['url']:
                 raise ValueError('所填网址属于另一家已保存的门店，请核对后再打开')
+    # 号码仅交给当前启动任务，不写入门店、状态接口或日志。
+    phone = value.get('phone', '')
+    reset = value.get('resetLogin', False)
+    if not isinstance(phone, str) or (phone and not re.fullmatch(r'1[3-9][0-9]{9}', phone)):
+        raise ValueError('请输入有效的 11 位手机号')
+    if not isinstance(reset, bool) or (phone and not reset):
+        raise ValueError('切换手机号请勾选重置登录')
+    output.update(phone=phone, reset_login=reset)
     output['store'] = store
     for key, low, high in [('lon', -180, 180), ('lat', -90, 90),
                            ('wgs_lon', -180, 180), ('wgs_lat', -90, 90)]:
@@ -271,7 +283,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, {'status': controller.get_status(), 'default': DEFAULT})
             return
         if self.path == '/api/stores':
-            self.send_json(200, {'custom_stores': store_db.list_custom_stores()})
+            self.send_json(200, {'custom_stores': store_db.list_custom_stores(), 'flags': store_db.queue_flags()})
             return
         path = self.path.split('?', 1)[0]
         if path == '/':
@@ -290,7 +302,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             origin = self.headers.get('Origin')
-            if origin and origin not in {'http://127.0.0.1:8790', 'http://localhost:8790'}:
+            # 按实际监听端口校验本机来源，换端口后仍只允许本机页面提交请求。
+            port = self.server.server_port
+            if origin and origin not in {f'http://127.0.0.1:{port}', f'http://localhost:{port}'}:
                 self.send_json(403, {'error': '仅允许本地网页调用'})
                 return
             length = int(self.headers.get('Content-Length', '0'))
@@ -321,6 +335,13 @@ class Handler(BaseHTTPRequestHandler):
                 if not result:
                     raise ValueError('未取得可靠坐标：请检查城市、地址、网络及高德 Key 权限，或手动选点')
                 self.send_json(200, result)
+            # 单独写入排队状态，不覆盖门店原有字段。
+            elif self.path == '/api/queue-flag':
+                payload = json.loads(data)
+                if not isinstance(payload, dict):
+                    raise ValueError('请求格式错误')
+                store_db.mark_queue(payload.get('id'), payload.get('state'), BUILTINS)
+                self.send_json(200, {'flags': store_db.queue_flags()})
             elif self.path == '/api/start':
                 config = validate_config(json.loads(data))
                 controller.start(config)
@@ -357,8 +378,9 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == '__main__':
     store_db.init_db()
-    server = ThreadingHTTPServer(('127.0.0.1', 8790), Handler)
-    print('排队地图助手：http://127.0.0.1:8790', flush=True)
+    # Windows 暂时保留了 8790，改用与启动器一致的本机端口。
+    server = ThreadingHTTPServer(('127.0.0.1', 18790), Handler)
+    print(f'排队地图助手：http://127.0.0.1:{server.server_port}', flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

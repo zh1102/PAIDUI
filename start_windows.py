@@ -7,7 +7,8 @@ import webbrowser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-URL = 'http://127.0.0.1:8790'
+# 临时避开 Windows 保留端口，确保启动检测和浏览器打开同一个服务。
+URL = 'http://127.0.0.1:18790'
 
 
 def ready():

@@ -35,6 +35,8 @@ def _connect():
 def init_db() -> None:
     """Ensure the custom_stores table exists."""
     with _LOCK, _connect() as conn:
+        # 手动标记独立存放，内置和自存门店均可设置，不改变门店原始数据。
+        conn.execute("CREATE TABLE IF NOT EXISTS queue_flags (id TEXT PRIMARY KEY, state TEXT NOT NULL)")
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS custom_stores (
@@ -195,6 +197,8 @@ def delete_custom_store(store_id: str) -> bool:
     init_db()
     sid = _validate_store_id(store_id)
     with _LOCK, _connect() as conn:
+        # 删除门店时同步清理标记，避免重新添加后继承旧状态。
+        conn.execute('DELETE FROM queue_flags WHERE id = ?', (sid,))
         cursor = conn.execute('DELETE FROM custom_stores WHERE id = ?', (sid,))
         conn.commit()
         return cursor.rowcount > 0
@@ -214,3 +218,22 @@ def import_custom_stores(items: dict) -> dict[str, dict]:
         except ValueError:
             continue
     return list_custom_stores()
+
+
+def queue_flags():
+    """只返回人工设置的状态，未设置的门店默认待确认。"""
+    with _LOCK, _connect() as conn:
+        return dict(conn.execute('SELECT id, state FROM queue_flags'))
+
+
+def mark_queue(sid, state, builtin):
+    """只接受已有门店和固定的三种状态，恢复待确认时删除标记。"""
+    if not isinstance(sid, str) or state not in ('yes', 'no', 'unknown'):
+        raise ValueError('门店或状态无效')
+    with _LOCK, _connect() as conn:
+        if sid not in builtin and not conn.execute('SELECT 1 FROM custom_stores WHERE id=?', (sid,)).fetchone():
+            raise ValueError('门店不存在')
+        if state == 'unknown':
+            conn.execute('DELETE FROM queue_flags WHERE id=?', (sid,))
+        else:
+            conn.execute('INSERT OR REPLACE INTO queue_flags(id,state) VALUES(?,?)', (sid,state))
