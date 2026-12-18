@@ -267,10 +267,10 @@
           </div>
         </div>
 
-        <!-- 手机号不参与表单持久化，默认每次启动都重新登录。 -->
+        <!-- 手机号不保存，默认保留登录状态，仅手动勾选时重置。 -->
         <label for="clientPhone">客户手机号（选填）</label>
         <input id="clientPhone" type="tel" inputmode="numeric" autocomplete="off" placeholder="11 位手机号，仅本次使用">
-        <label class="reset-line"><input id="resetLogin" type="checkbox" checked>启动前重置美团、点评登录</label>
+        <label class="reset-line"><input id="resetLogin" type="checkbox" autocomplete="off">启动前重置美团、点评登录</label>
         <button id="startButton" class="button primary" type="button">
           <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M6.5 4.8L15.2 10L6.5 15.2V4.8Z" fill="currentColor"/></svg>
           <span>打开排队网页</span>

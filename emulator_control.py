@@ -5,13 +5,12 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-import shlex
-import secrets
 import subprocess
 import sys
 import threading
 import time
 import urllib.request
+from urllib.parse import parse_qs, urlsplit
 
 from cdp import DevToolsSocket
 
@@ -150,6 +149,24 @@ def fill_phone(ws, phone):
     return result.get('result', {}).get('value') is True
 
 
+def queue_status(ws):
+    """仅在当前标签内匹配可见提示，避免上传或记录页面中的手机号、排队号码。"""
+    hints = ['你离餐厅太远', '无法获取当前位置', '商家不支持扫码自助取号',
+             '商家已关闭在线取号', '餐厅当前暂未排队', 'ERR_NETWORK_CHANGED',
+             'No internet', '立即取号']
+    # 只返回命中的固定提示。仅连接到浏览器不能说明可取号。
+    script = """(() => {
+        const text = document.body?.innerText || '';
+        return %s.find(item => text.includes(item)) || '';
+    })()""" % json.dumps(hints)
+    hint = ws.command('Runtime.evaluate', {'expression': script, 'returnByValue': True}).get('result', {}).get('value')
+    if hint in hints[:-1]:
+        return 'error', '当前页面提示：' + hint
+    if hint == '立即取号':
+        return 'ready', '当前页面显示“立即取号”，请在模拟器中确认。'
+    return 'unknown', '已连接本次标签页，尚未确认取号状态，请查看模拟器。'
+
+
 class EmulatorController:
     def __init__(self):
         self.lock = threading.Lock()
@@ -193,6 +210,7 @@ class EmulatorController:
         phone = config.pop('phone', '')
         reset = config.get('reset_login', False)
         target = None
+        active_ws = None
         debug_port = None
         try:
             adb, emulator = sdk_paths()
@@ -238,13 +256,9 @@ class EmulatorController:
                 raise RuntimeError('ADB 未返回有效的 Chrome 调试端口')
             debug_port = int(port)
             self._set(phase='connecting', message='正在打开排队网页…')
-            # Starting Chrome with the parsed URL is equivalent to opening it by hand.
-            # adb shell concatenates its arguments for a remote shell. Quote URLs so
-            # query-string ampersands are not interpreted as shell operators.
-            # 使用一次性标签标识，先打开静态资源，清理成功后才加载排队页。
-            marker = 'https://dp.dianping.com/robots.txt#' + secrets.token_hex(12)
-            open_command = ('am start -a android.intent.action.VIEW -d '
-                            + shlex.quote(marker if reset else config['url']) + ' com.android.chrome')
+            # 仅将 Chrome 调到前台，避免通过临时网址猜测新标签或误用旧标签。
+            open_command = ('am start -a android.intent.action.MAIN '
+                            '-c android.intent.category.LAUNCHER -p com.android.chrome')
             # 刚开机时 ActivityManager 可能仍在预热，短暂重试避免首次点击报错。
             result = None
             for idx in range(5):
@@ -265,7 +279,9 @@ class EmulatorController:
                 details = (result.stderr or result.stdout or '').strip()
                 details = details.replace(config['url'], '[排队网址]')
                 raise RuntimeError(f'打开模拟器 Chrome 失败（代码 {result.returncode}）：{details[:500] or "无详细错误"}')
-            tabs = {}
+            # 不论是否重置登录，都只接受一次性标记命中的标签。
+            expected = parse_qs(urlsplit(config['url']).query).get('dpShopId')
+            last_contact = time.monotonic()
             opened_at = time.monotonic()
             local_opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
             disconnect_checks = 0
@@ -273,8 +289,8 @@ class EmulatorController:
                 # 等待登录超过两分钟即放弃回填，后续手动输入，不影响页面。
                 if time.monotonic() - opened_at > 120:
                     phone = ''
-                if reset and not target and time.monotonic() - opened_at > 45:
-                    raise RuntimeError('未连接到本次 Chrome 标签页，登录重置未完成')
+                if not target and time.monotonic() - opened_at > 45:
+                    raise RuntimeError('未找到本次打开的标签页，已停止等待，请重试')
                 # 使用已选设备编号检测连接；连续失败才判定断开，避免短暂抖动误报。
                 try:
                     state = subprocess.run([str(adb), '-s', serial, 'get-state'],
@@ -287,93 +303,90 @@ class EmulatorController:
                     break
                 if disconnect_checks >= 3:
                     # 清理调试连接后恢复可重试状态，不关闭网站服务或其他设备。
-                    for ws in tabs.values():
-                        ws.close()
+
                     self._set(phase='error', message='模拟器已断开，请点击“打开排队网页”重新启动。', attached=False)
                     return
                 try:
                     # 每次轮询使用本次 ADB 实际分配的端口。
                     with local_opener.open(f'http://127.0.0.1:{debug_port}/json', timeout=3) as response:
                         pages = json.load(response)
+                    last_contact = time.monotonic()
                 except (OSError, ValueError):
+                    # 调试接口持续离线时释放按钮，避免一直等待。
+                    if time.monotonic() - last_contact > 40:
+                        raise RuntimeError('Chrome 连接超时，请检查模拟器后重试')
                     self._set(phase='connecting', message='等待 Chrome 排队页启动…', attached=False)
                     continue
-                # 登录页与排队页可能在同一标签中相互跳转；只在标签真正关闭时移除，
-                # 避免返回排队页后重复注入并重新加载，打断短信验证码输入。
-                live_ids = {page.get('id') for page in pages if page.get('id')}
-                # 仅控制本次启动的标签，旧排队页不刷新、不回填。
-                if reset and not target:
-                    page = next((p for p in pages if p.get('url') == marker), None)
-                    if not page or stop.is_set():
-                        continue
-                    target = page['id']
-                    ws = DevToolsSocket(page['webSocketDebuggerUrl'], timeout=5)
+                # 由 Chrome 返回新标签的唯一 ID，不按列表顺序或同店 URL 匹配。
+                if not target:
+                    if stop.is_set():
+                        return
                     try:
-                        reset_sites(ws)
+                        request = urllib.request.Request(f'http://127.0.0.1:{debug_port}/json/new?about:blank', method='PUT')
+                        with local_opener.open(request, timeout=6) as response:
+                            page = json.load(response)
+                        target = page['id']
+                        if not target or any(old.get('id') == target for old in pages):
+                            raise ValueError('未创建独立标签')
+                        active_ws = DevToolsSocket(page['webSocketDebuggerUrl'], timeout=5)
                         if stop.is_set():
                             return
-                        ws.command('Page.navigate', {'url': config['url']})
-                    except Exception:
-                        raise RuntimeError('重置登录或打开页面失败，请检查模拟器 Chrome') from None
-                    finally:
-                        ws.close()
+                        if reset:
+                            reset_sites(active_ws)
+                        if stop.is_set():
+                            return
+                        # 首次导航前完成原有初始化，不二次加载排队页，保持同一条调试连接。
+                        active_ws.command('Page.enable')
+                        active_ws.command('Page.addScriptToEvaluateOnNewDocument',
+                                          {'source': bridge_script(config['bridge_lat'], config['bridge_lon'])})
+                        result = active_ws.command('Page.navigate', {'url': config['url']})
+                        if result.get('errorText'):
+                            raise RuntimeError('导航失败')
+                        self._set(phase='connecting', message='正在核对本次排队页面…', attached=False)
+                    except (OSError, ValueError, KeyError, RuntimeError):
+                        raise RuntimeError('创建或打开新标签失败，请检查模拟器 Chrome 和网络') from None
                     continue
-                if target and target not in live_ids:
+                if not any(p.get('id') == target for p in pages):
                     self._set(phase='idle', message='排队标签已关闭，可重新打开', attached=False)
                     return
-                for page in pages:
-                    if target and page.get('id') != target:
-                        continue
-                    # 只在可信页面尝试输入，找不到合适的输入框时允许手动填写。
-                    if phone and not stop.is_set() and page.get('url','').startswith((
-                            'https://mlogin.dianping.com/', 'https://passport.meituan.com/',
-                            'https://login.meituan.com/', 'https://dp.dianping.com/')):
-                        try:
-                            login_ws = DevToolsSocket(page['webSocketDebuggerUrl'], timeout=3)
-                            try:
-                                if fill_phone(login_ws, phone):
-                                    phone = ''
-                            finally:
-                                login_ws.close()
-                        except (OSError, KeyError, RuntimeError, ValueError):
-                            phone = ''
-                    if target and page.get('url','').startswith(('https://mlogin.dianping.com/', 'https://passport.meituan.com/', 'https://login.meituan.com/')):
-                        self._set(phase='ready', message='请在模拟器核对手机号并完成登录，未回填时请手动输入', attached=False)
-                        continue
-                    url = page.get('url', '')
-                    if not url.startswith('https://dp.dianping.com/queue-take-order/queue/web/'):
-                        continue
-                    tab_id = page.get('id')
-                    if not tab_id:
-                        continue
-                    if tab_id in tabs:
-                        continue
+                # Android 标签列表可能保留旧地址，直接读取当前标签实际网址。
+                try:
+                    url = active_ws.command('Runtime.evaluate', {'expression': 'location.href'})['result']['value']
+                except (OSError, KeyError, RuntimeError, ValueError):
+                    raise RuntimeError('本次标签连接中断，请重新打开排队网页') from None
+                if stop.is_set():
+                    return
+                # 只在可信页面尝试输入，找不到合适的输入框时允许手动填写。
+                if phone and not stop.is_set() and url.startswith((
+                        'https://mlogin.dianping.com/', 'https://passport.meituan.com/',
+                        'https://login.meituan.com/', 'https://dp.dianping.com/')):
                     try:
-                        ws = DevToolsSocket(page['webSocketDebuggerUrl'], timeout=5)
-                        ws.command('Page.enable')
-                        ws.command('Page.addScriptToEvaluateOnNewDocument',
-                                   {'source': bridge_script(config['bridge_lat'], config['bridge_lon'])})
-                        # Reload only the queue entry page, never an active ticket page.
-                        if '/index.html' in url:
-                            ws.command('Page.navigate', {'url': url})
-                        tabs[tab_id] = ws
-                        self._set(phase='ready', message='模拟器已连接。请在模拟器网页中确认取号。', attached=True)
-                    except (OSError, KeyError, RuntimeError):
-                        continue
-                for tab_id in list(tabs):
-                    if tab_id not in live_ids:
-                        tabs[tab_id].close()
-                        del tabs[tab_id]
-                # 登录跳转或网页结构异常时恢复按钮，避免一直等待。
-                if target and not tabs and time.monotonic() - opened_at > 55:
-                    self._set(phase='ready', message='请检查模拟器页面，若未自动回填请手动输入', attached=False)
-                if not tabs and not target and time.monotonic() - opened_at > 12:
-                    self._set(phase='connecting', message='等待排队网页加载；若需要登录，请在模拟器中完成。', attached=False)
-            for ws in tabs.values():
-                ws.close()
+                        if fill_phone(active_ws, phone):
+                            phone = ''
+                    except (OSError, KeyError, RuntimeError, ValueError):
+                        phone = ''
+                if target and url.startswith(('https://mlogin.dianping.com/', 'https://passport.meituan.com/', 'https://login.meituan.com/')):
+                    self._set(phase='login', message='请在模拟器核对手机号并完成登录，未回填时请手动输入', attached=False)
+                    continue
+                # 登录跳转、订单页与其他网站均不沿用上一次成功状态。
+                if not url.startswith('https://dp.dianping.com/queue-take-order/queue/web/'):
+                    self._set(phase='unknown', message='本次标签已跳转，请查看模拟器当前页面。', attached=False)
+                    continue
+                actual = parse_qs(urlsplit(url).query).get('dpShopId')
+                if expected and actual != expected:
+                    self._set(phase='unknown', message='当前页面门店编号缺失或不匹配，请核对门店。', attached=False)
+                    continue
+                try:
+                    phase, message = queue_status(active_ws)
+                    self._set(phase=phase, message=message, attached=True)
+                except (OSError, KeyError, RuntimeError, ValueError):
+                    raise RuntimeError('本次标签连接中断，请重新打开排队网页') from None
         except Exception as exc:
             self._set(phase='error', message=str(exc), attached=False)
         finally:
+            # 仅断开自己的调试连接，不关闭顾客正在使用的 Chrome 标签。
+            if active_ws is not None:
+                active_ws.close()
             # 切换门店或异常退出时释放本次转发。设备断开时不让清理异常覆盖原始错误。
             if debug_port is not None:
                 try:
